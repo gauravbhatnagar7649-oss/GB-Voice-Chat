@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import im.zego.zegoexpress.ZegoExpressEngine
+import im.zego.zegoexpress.callback.IZegoEventHandler
 import im.zego.zegoexpress.callback.IZegoRoomLoginCallback
 import im.zego.zegoexpress.constants.ZegoScenario
 import im.zego.zegoexpress.entity.ZegoRoomConfig
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
             true,
             ZegoScenario.COMMUNICATION,
             application,
+            object : IZegoEventHandler() {},
         )
 
         val model = Build.MODEL.replace(Regex("[^A-Za-z0-9_]"), "_")
@@ -85,7 +87,7 @@ class MainActivity : ComponentActivity() {
             roomId,
             ZegoUser(userId, "Guest"),
             ZegoRoomConfig(),
-            IZegoRoomLoginCallback { errorCode, _, _ ->
+            IZegoRoomLoginCallback { errorCode, _ ->
                 runOnUiThread {
                     if (errorCode == 0) {
                         roomJoined = true
