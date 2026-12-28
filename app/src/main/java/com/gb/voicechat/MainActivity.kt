@@ -20,7 +20,7 @@ import im.zego.zegoexpress.entity.ZegoUser
 class MainActivity : ComponentActivity() {
     companion object {
         private const val APP_ID: Long = 415336157L
-        private const val APP_SIGN = "YOUR_APP_SIGN"
+        private const val APP_SIGN = BuildConfig.APP_SIGN
     }
 
     private lateinit var roomInput: EditText
