@@ -2,7 +2,13 @@
 
 Native Android live audio room app using ZEGOCLOUD Express SDK.
 
-Set `APP_SIGN` in `app/src/main/java/com/gb/voicechat/MainActivity.kt`, then build with:
+Set `ZEGO_APP_SIGN` in the ignored `local.properties` file:
+
+```
+ZEGO_APP_SIGN=<your ZEGOCLOUD App sign>
+```
+
+Then build with:
 
 ```bash
 gradle assembleDebug
