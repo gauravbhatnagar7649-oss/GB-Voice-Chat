@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusView: TextView
     private var roomJoined = false
     private var muted = false
+    private var engineCreated = false
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -49,9 +50,14 @@ class MainActivity : ComponentActivity() {
         }
         muteButton.setOnClickListener {
             if (!roomJoined) return@setOnClickListener
-            muted = !muted
-            ZegoExpressEngine.getEngine()?.muteMicrophone(muted)
-            muteButton.text = if (muted) "Unmute" else "Mute"
+            try {
+                muted = !muted
+                ZegoExpressEngine.getEngine()?.muteMicrophone(muted)
+                muteButton.text = if (muted) "Unmute" else "Mute"
+            } catch (error: Throwable) {
+                muted = !muted
+                statusView.text = "Microphone control failed."
+            }
         }
     }
 
@@ -72,52 +78,84 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        ZegoExpressEngine.createEngine(
-            APP_ID,
-            APP_SIGN,
-            true,
-            ZegoScenario.COMMUNICATION,
-            application,
-            object : IZegoEventHandler() {},
-        )
+        if (APP_SIGN.isBlank()) {
+            statusView.text = "App sign is not configured."
+            return
+        }
+
+        try {
+            if (!engineCreated) {
+                ZegoExpressEngine.createEngine(
+                    APP_ID,
+                    APP_SIGN,
+                    true,
+                    ZegoScenario.COMMUNICATION,
+                    application,
+                    object : IZegoEventHandler() {},
+                )
+                engineCreated = ZegoExpressEngine.getEngine() != null
+            }
+            if (!engineCreated) {
+                statusView.text = "Voice engine could not be started."
+                return
+            }
+        } catch (error: Throwable) {
+            engineCreated = false
+            statusView.text = "Voice engine could not be started."
+            return
+        }
 
         val model = Build.MODEL.replace(Regex("[^A-Za-z0-9_]"), "_")
         val userId = "GB-$model-${System.currentTimeMillis() % 100000}"
-        ZegoExpressEngine.getEngine()?.loginRoom(
-            roomId,
-            ZegoUser(userId, "Guest"),
-            ZegoRoomConfig(),
-            IZegoRoomLoginCallback { errorCode, _ ->
-                runOnUiThread {
-                    if (errorCode == 0) {
-                        roomJoined = true
-                        ZegoExpressEngine.getEngine()?.muteMicrophone(false)
-                        ZegoExpressEngine.getEngine()?.enableCamera(false)
-                        joinButton.text = "Leave Room"
-                        muteButton.isEnabled = true
-                        muteButton.text = "Mute"
-                        muted = false
-                        statusView.text = "Connected to room: $roomId"
-                    } else {
-                        statusView.text = "Unable to join room (error $errorCode)."
+        try {
+            ZegoExpressEngine.getEngine()?.loginRoom(
+                roomId,
+                ZegoUser(userId, "Guest"),
+                ZegoRoomConfig(),
+                IZegoRoomLoginCallback { errorCode, _ ->
+                    runOnUiThread {
+                        if (errorCode == 0) {
+                            roomJoined = true
+                            ZegoExpressEngine.getEngine()?.muteMicrophone(false)
+                            ZegoExpressEngine.getEngine()?.enableCamera(false)
+                            joinButton.text = "Leave Room"
+                            muteButton.isEnabled = true
+                            muteButton.text = "Mute"
+                            muted = false
+                            statusView.text = "Connected to room: $roomId"
+                        } else {
+                            statusView.text = "Unable to join room (error $errorCode)."
+                        }
                     }
-                }
-            },
-        )
+                },
+            )
+        } catch (error: Throwable) {
+            statusView.text = "Unable to join room."
+            return
+        }
         statusView.text = "Joining $roomId..."
     }
 
     private fun leaveRoom() {
-        ZegoExpressEngine.getEngine()?.logoutRoom()
-        roomJoined = false
-        muteButton.isEnabled = false
-        joinButton.text = "Join Room"
-        statusView.text = "Disconnected"
+        try {
+            ZegoExpressEngine.getEngine()?.logoutRoom()
+        } catch (_: Throwable) {
+            // The UI can remain usable even if SDK teardown fails.
+        } finally {
+            roomJoined = false
+            muteButton.isEnabled = false
+            joinButton.text = "Join Room"
+            statusView.text = "Disconnected"
+        }
     }
 
     override fun onDestroy() {
-        if (roomJoined) ZegoExpressEngine.getEngine()?.logoutRoom()
-        ZegoExpressEngine.destroyEngine(null)
+        try {
+            if (roomJoined) ZegoExpressEngine.getEngine()?.logoutRoom()
+            if (engineCreated) ZegoExpressEngine.destroyEngine(null)
+        } catch (_: Throwable) {
+            // Do not crash process teardown if the native SDK is unavailable.
+        }
         super.onDestroy()
     }
 }

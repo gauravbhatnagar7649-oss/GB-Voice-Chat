@@ -14,7 +14,14 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
-        run: gradle :app:assembleDebug
+        env:
+          ZEGO_APP_SIGN: ${{ secrets.ZEGO_APP_SIGN }}
+        shell: bash
+        run: |
+          if [ -n "$ZEGO_APP_SIGN" ]; then
+            printf 'ZEGO_APP_SIGN=%s\n' "$ZEGO_APP_SIGN" > local.properties
+          fi
+          gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: GB-Voice-Chat-debug
